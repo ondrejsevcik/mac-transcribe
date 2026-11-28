@@ -21,10 +21,14 @@ Sounds good. I can take the reports.
 
 Requirements: macOS 14 or later on Apple Silicon, Swift 6.2 or later (Xcode or the Command Line Tools), and ffmpeg.
 
+Clone this repository, then from its folder:
+
 ```
 brew install ffmpeg
 make install        # builds and copies the binary to ~/.local/bin
 ```
+
+The first build needs network access to fetch the FluidAudio library.
 
 Use `make install PREFIX=/usr/local` for another location.
 
@@ -63,6 +67,10 @@ transcribe long-meeting.m4a > long-meeting.txt
 - The language cannot be forced. Czech and Slovak came out correctly in testing, but the model decides.
 
 Measurements and method are in [bench/RESULTS.md](bench/RESULTS.md); the requirements are in [SPEC.md](SPEC.md).
+
+## Development
+
+`make build` builds the tool and `make test` runs the unit tests. [AGENTS.md](AGENTS.md) describes the layout and the project's rules for coding agents and contributors.
 
 ## How it works
 

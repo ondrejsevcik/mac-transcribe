@@ -1,0 +1,43 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository.
+
+## What this is
+
+`transcribe` is a Swift command line tool for Apple Silicon Macs. It turns one audio or video file into a transcript with speaker labels, fully on the device. `README.md` is the user documentation, `SPEC.md` holds the requirements and the reasons behind them, and `bench/RESULTS.md` holds the measurements that led to the model choice.
+
+## Commands
+
+```
+make build      # swift build -c release
+make test       # swift test
+make install    # copies the binary to ~/.local/bin (PREFIX to change)
+```
+
+Try a change on a real file with `.build/release/transcribe some-audio.m4a`.
+
+## Layout
+
+- `Sources/transcribe/Transcribe.swift`: argument handling, ffmpeg decoding, and the calls into FluidAudio (speech recognition and speaker diarization).
+- `Sources/transcribe/Transcript.swift`: pure logic that merges words and speaker spans into blocks and formats text and JSON. This is the part with unit tests.
+- `Tests/transcribeTests/`: Swift Testing tests for `Transcript.swift`.
+- `bench/`: scripts used to compare candidate models, and the results. Not needed to build or run the tool.
+
+## Rules
+
+- `SPEC.md` is the source of truth for behaviour. If a change alters behaviour, update `SPEC.md` and `README.md` in the same commit.
+- Keep the scope narrow: one file in, one transcript out. Downloading, translation, batch mode, named speakers and servers are out of scope by decision; see the "Out of scope" list in `SPEC.md` before adding a feature.
+- One model pipeline. Do not add a second model or engine without the owner asking for it.
+- stdout carries only the transcript. Progress and errors go to stderr, and progress only when stderr is a terminal.
+- This repository is meant to be public. Never commit private or machine-specific information (personal paths, names, accounts, recordings), model files, audio, or benchmark outputs. `.gitignore` already excludes the usual places.
+- The FluidAudio dependency is pinned to an exact version in `Package.swift`, with only the `Diarizer` trait enabled. Bump it deliberately, and rerun a real transcription afterwards.
+- Commit messages follow Conventional Commits.
+
+## Things that will trip you up
+
+- Inference needs the GPU and Neural Engine. In a sandbox without Metal access the tool cannot run, and tests that load models would fail; the unit tests do not load models.
+- `swift build` needs network access the first time, to fetch FluidAudio and one prebuilt artifact that SwiftPM downloads even though the trait that links it is off.
+- The models (about 650 MB) are downloaded on first run to `~/Library/Application Support/FluidAudio/Models`. The library only contacts the network when model files are missing.
+- The recognition model picks the language itself and cannot be forced. The `.english` hint passed to it only restricts output to Latin script, which keeps Czech and Slovak from drifting into Cyrillic.
+- FluidAudio's offline diarizer writes profiling lines straight to stderr. `withStderrSilenced` in `Transcribe.swift` exists only to hide them; remove it if the library gains a switch.
+- The benchmark scripts in `bench/` expect models, audio and third-party tools that are not in the repository. `bench/RESULTS.md` says how to obtain them.
