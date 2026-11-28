@@ -68,9 +68,11 @@ Measurements and method are in [bench/RESULTS.md](bench/RESULTS.md); the require
 
 ffmpeg decodes the file to 16 kHz mono. [FluidAudio](https://github.com/FluidInference/FluidAudio) runs two Core ML models: Parakeet Ultra for the words and their timings, and an offline diarizer for who spoke when. Each word is given to the speaker active at its midpoint, and consecutive words by one speaker become a block.
 
-## Models and licences
+## Licences
 
-The models are downloaded at first run and are not part of this repository.
+The code in this repository is released into the public domain under the [Unlicense](LICENSE).
+
+That covers this code only. The tool builds on the components below, which keep their own terms. The models are downloaded at first run and are not part of this repository. A compiled binary contains FluidAudio, so anyone redistributing binaries must follow its Apache 2.0 terms.
 
 - Speech recognition: [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by moondream, a retraining of NVIDIA's Parakeet TDT 0.6b v3, in the [Core ML build](https://huggingface.co/FluidInference/parakeet-ultra-coreml) by FluidInference. CC BY 4.0.
 - Speaker labels: [FluidInference/speaker-diarization-coreml](https://huggingface.co/FluidInference/speaker-diarization-coreml), a Core ML build of [pyannote speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) (CC BY 4.0). See the model page for its terms.
