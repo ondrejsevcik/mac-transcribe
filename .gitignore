@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.egg-info/
+dist/
+# models, benchmark audio and outputs are never committed
+models/
+bench/audio/
+bench/out/
+.DS_Store
+bench/vendor/
+bench/models/
+bench/hf/
+bench/fleurs/
+bench/.venv/
+.build/
+.claude/.cc-writes
