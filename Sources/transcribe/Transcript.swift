@@ -30,13 +30,14 @@ enum Transcript {
     ///
     /// Each word goes to the span covering its midpoint, or the nearest span when none covers it.
     /// Speakers are renamed "Speaker 1", "Speaker 2", ... in order of first appearance.
+    /// Without spans (too little speech to tell speakers apart) everything is "Speaker 1".
     static func segments(words: [Word], spans: [SpeakerSpan]) -> [Segment] {
         let spans = spans.sorted { $0.start < $1.start }
         var labels: [String: String] = [:]
         var result: [Segment] = []
         var cursor = 0
 
-        for word in words {
+        for word in words.sorted(by: { $0.start < $1.start }) {
             let mid = (word.start + word.end) / 2
             // Words and spans are both in time order, so the best span never moves backwards.
             while cursor + 1 < spans.count, distance(mid, spans[cursor + 1]) <= distance(mid, spans[cursor]) {

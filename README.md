@@ -49,7 +49,8 @@ transcribe --json interview.m4a | jq '.segments[].text'
 
 - Text output: one block per speaker turn, starting with `[HH:MM:SS] Speaker N:`. Long turns are split about every minute at a sentence end.
 - `--json`: an object with `duration` in seconds and `segments`, each with `start`, `end`, `speaker` and `text`.
-- Exit code 0 on success, non-zero with a one-line reason on stderr otherwise. A file with no speech is a success with empty output.
+- Exit code 0 on success, non-zero with a one-line reason on stderr otherwise. A file with no speech is a success: empty text output, or an empty `segments` list with `--json`.
+- A file name that starts with a dash goes after `--`: `transcribe -- -odd-name.m4a`.
 - Progress lines appear on stderr only when it is a terminal.
 
 ### Calling it from an AI agent
@@ -70,7 +71,7 @@ Measurements and method are in [bench/RESULTS.md](bench/RESULTS.md); the require
 
 ## Development
 
-`make build` builds the tool and `make test` runs the unit tests. [AGENTS.md](AGENTS.md) describes the layout and the project's rules for coding agents and contributors.
+`make build` builds the tool, `make test` runs the unit tests, and `make smoke` runs end-to-end checks with real audio. [AGENTS.md](AGENTS.md) describes the layout and the project's rules for coding agents and contributors.
 
 ## How it works
 

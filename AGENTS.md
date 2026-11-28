@@ -10,7 +10,8 @@ Guidance for coding agents working in this repository.
 
 ```
 make build      # swift build -c release
-make test       # swift test
+make test       # unit tests
+make smoke      # end-to-end checks with real audio (needs ffmpeg, the models and GPU access)
 make install    # copies the binary to ~/.local/bin (PREFIX to change)
 ```
 
@@ -20,7 +21,8 @@ Try a change on a real file with `.build/release/transcribe some-audio.m4a`.
 
 - `Sources/transcribe/Transcribe.swift`: argument handling, ffmpeg decoding, and the calls into FluidAudio (speech recognition and speaker diarization).
 - `Sources/transcribe/Transcript.swift`: pure logic that merges words and speaker spans into blocks and formats text and JSON. This is the part with unit tests.
-- `Tests/transcribeTests/`: Swift Testing tests for `Transcript.swift`.
+- `Tests/transcribeTests/`: Swift Testing tests for `Transcript.swift` and token merging.
+- `Tests/smoke.sh`: shell checks of exit codes and of what reaches stdout, run against the built binary.
 - `bench/`: scripts used to compare candidate models, and the results. Not needed to build or run the tool.
 
 ## Rules
@@ -35,7 +37,9 @@ Try a change on a real file with `.build/release/transcribe some-audio.m4a`.
 
 ## Things that will trip you up
 
-- Inference needs the GPU and Neural Engine. In a sandbox without Metal access the tool cannot run, and tests that load models would fail; the unit tests do not load models.
+- Inference is meant to run on the GPU and Neural Engine. In a sandbox without Metal access it falls back to the CPU, which is many times slower, and Core ML prints diagnostics. The tool keeps those off stdout by pointing descriptor 1 at stderr for the whole run (`Output` in `Transcribe.swift`), so write the transcript only through `Output.write`.
+- Run `make test` instead of plain `swift test`: with only the Command Line Tools installed, SwiftPM may not find the Swift Testing macro plugin, and the Makefile passes its path.
+- A sandboxed `swift build` or `swift test` fails on cache directories it cannot write.
 - `swift build` needs network access the first time, to fetch FluidAudio and one prebuilt artifact that SwiftPM downloads even though the trait that links it is off.
 - The models (about 650 MB) are downloaded on first run to `~/Library/Application Support/FluidAudio/Models`. The library only contacts the network when model files are missing.
 - The recognition model picks the language itself and cannot be forced. The `.english` hint passed to it only restricts output to Latin script, which keeps Czech and Slovak from drifting into Cyrillic.

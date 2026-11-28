@@ -1,3 +1,4 @@
+import FluidAudio
 import Testing
 
 @testable import transcribe
@@ -51,4 +52,36 @@ private func words(_ items: [(String, Double)]) -> [Word] {
         [Segment(start: 1.23456, end: 2.0, speaker: "Speaker 1", text: "Hi")], duration: 2.004)
     #expect(out.contains("\"start\" : 1.23"))
     #expect(out.contains("\"duration\" : 2"))
+}
+
+@Test func wordInAGapBetweenTwoSpeakersGoesToTheCloserOne() {
+    let spans = [SpeakerSpan(speaker: "A", start: 0, end: 2), SpeakerSpan(speaker: "B", start: 6, end: 8)]
+    let result = Transcript.segments(words: words([("a", 1), ("near-a", 2.4), ("near-b", 5.2), ("b", 7)]), spans: spans)
+    #expect(result.map(\.text) == ["a near-a", "near-b b"])
+}
+
+@Test func wordsOutOfOrderAreSortedByTime() {
+    let spans = [SpeakerSpan(speaker: "A", start: 0, end: 2), SpeakerSpan(speaker: "B", start: 2, end: 4)]
+    let result = Transcript.segments(words: words([("first", 0.5), ("third", 3), ("second", 1)]), spans: spans)
+    #expect(result.map(\.text) == ["first second", "third"])
+}
+
+@Test func jsonWithNoSegmentsIsStillAnObject() throws {
+    let out = try Transcript.json([], duration: 3)
+    #expect(out.contains("\"segments\" : ["))
+}
+
+private func token(_ text: String, _ start: Double) -> TokenTiming {
+    TokenTiming(token: text, tokenId: 0, startTime: start, endTime: start + 0.1, confidence: 1)
+}
+
+@Test func tokensJoinIntoWordsAtLeadingSpaces() {
+    let merged = Recognizer.mergeTokens([token(" Hel", 0), token("lo", 0.1), token(" ", 0.2), token("wor", 0.3), token("ld.", 0.4)])
+    #expect(merged.map(\.text) == ["Hello", "world."])
+    #expect(merged[0].start == 0 && merged[0].end == 0.2)
+    #expect(merged[1].start == 0.3)
+}
+
+@Test func firstTokenWithoutLeadingSpaceStartsAWord() {
+    #expect(Recognizer.mergeTokens([token("Hi", 0), token(" there", 0.2)]).map(\.text) == ["Hi", "there"])
 }

@@ -1,5 +1,6 @@
 import FluidAudio
 import Foundation
+import os
 
 let version = "0.1.0"
 
@@ -29,6 +30,7 @@ struct Failure: Error {
 @main
 struct Main {
     static func main() async {
+        Output.claimStdout()
         do {
             try await run(Array(CommandLine.arguments.dropFirst()))
         } catch let failure as Failure {
@@ -41,22 +43,25 @@ struct Main {
     static func run(_ arguments: [String]) async throws {
         var json = false
         var files: [String] = []
+        var optionsEnded = false
         for argument in arguments {
             switch argument {
+            case _ where optionsEnded: files.append(argument)
+            case "--": optionsEnded = true
             case "-h", "--help":
-                print(usage)
+                try Output.write(usage + "\n")
                 return
             case "--version":
-                print(version)
+                try Output.write(version + "\n")
                 return
             case "--json": json = true
-            case _ where argument.hasPrefix("-") && argument != "-":
-                throw Failure(message: "unknown option \(argument)\n\n\(usage)", code: 2)
+            case _ where argument.hasPrefix("-"):
+                throw Failure(message: "unknown option \(argument); see transcribe --help", code: 2)
             default: files.append(argument)
             }
         }
         guard files.count == 1 else {
-            throw Failure(message: "expected exactly one file\n\n\(usage)", code: 2)
+            throw Failure(message: "expected exactly one file; see transcribe --help", code: 2)
         }
         let path = files[0]
         guard FileManager.default.isReadableFile(atPath: path) else {
@@ -74,6 +79,7 @@ struct Main {
         let words = try await Recognizer.words(in: samples)
         guard !words.isEmpty else {
             note("no speech found")
+            if json { try Output.write(try Transcript.json([], duration: duration)) }
             return
         }
 
@@ -82,7 +88,7 @@ struct Main {
 
         let segments = Transcript.segments(words: words, spans: spans)
         let output = json ? try Transcript.json(segments, duration: duration) : Transcript.text(segments)
-        FileHandle.standardOutput.write(Data(output.utf8))
+        try Output.write(output)
     }
 
     /// Progress lines are for people watching a terminal; they are dropped when stderr is redirected.
@@ -100,6 +106,25 @@ struct Main {
     }
 }
 
+/// The transcript is the only thing allowed on stdout, but Core ML sometimes prints diagnostics there.
+/// So the real stdout is kept on a private descriptor and descriptor 1 is pointed at stderr.
+enum Output {
+    nonisolated(unsafe) private static var transcript: Int32 = -1
+
+    static func claimStdout() {
+        transcript = dup(STDOUT_FILENO)
+        dup2(STDERR_FILENO, STDOUT_FILENO)
+    }
+
+    static func write(_ text: String) throws {
+        do {
+            try FileHandle(fileDescriptor: transcript).write(contentsOf: Data(text.utf8))
+        } catch {
+            throw Failure(message: "cannot write to stdout: \(error.localizedDescription)")
+        }
+    }
+}
+
 enum Audio {
     static let sampleRate = 16_000
 
@@ -107,22 +132,39 @@ enum Audio {
     static func decode(_ path: String) throws -> [Float] {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        // "file:" stops ffmpeg reading a name like "2026-11-28T10:30.m4a" as a protocol.
         process.arguments = [
-            "ffmpeg", "-nostdin", "-v", "error", "-i", path,
+            "ffmpeg", "-nostdin", "-v", "error", "-i", "file:" + path,
             "-vn", "-ac", "1", "-ar", String(sampleRate), "-f", "f32le", "-",
         ]
-        // ffmpeg's own error lines go straight to our stderr.
         let output = Pipe()
+        let errors = Pipe()
         process.standardOutput = output
+        process.standardError = errors
         try process.run()
+
+        // ffmpeg's messages are read on another thread, so a damaged file that produces many of
+        // them cannot fill the pipe and stall ffmpeg while its audio is being read here.
+        let messages = OSAllocatedUnfairLock(initialState: Data())
+        let reading = DispatchGroup()
+        DispatchQueue.global().async(group: reading) {
+            let data = errors.fileHandleForReading.readDataToEndOfFile()
+            messages.withLock { $0 = data }
+        }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
+        reading.wait()
 
         if process.terminationStatus == 127 {
             throw Failure(message: "ffmpeg not found; install it with: brew install ffmpeg")
         }
         guard process.terminationStatus == 0 else {
-            throw Failure(message: "ffmpeg could not decode the file")
+            let text = String(decoding: messages.withLock { $0 }, as: UTF8.self)
+            if text.contains("does not contain any stream") {
+                throw Failure(message: "the file has no audio track")
+            }
+            let reason = text.split(separator: "\n").last.map { ": \($0)" } ?? ""
+            throw Failure(message: "ffmpeg could not decode the file\(reason)")
         }
         guard !data.isEmpty else {
             throw Failure(message: "the file has no audio track")
@@ -138,6 +180,9 @@ enum Recognizer {
         if !AsrModels.modelsExist(at: AsrModels.defaultCacheDirectory(for: model), version: model) {
             Main.note("downloading the speech model to \(AsrModels.defaultCacheDirectory(for: model).path)")
         }
+        if !FileManager.default.fileExists(atPath: diarizerDirectory.path) {
+            Main.note("downloading the speaker model to \(diarizerDirectory.path)")
+        }
         let models = try await AsrModels.downloadAndLoad(version: model)
         let config = ASRConfig(
             tdtConfig: TdtConfig(blankId: model.blankId), encoderHiddenSize: model.encoderHiddenSize)
@@ -146,8 +191,12 @@ enum Recognizer {
 
         var state = TdtDecoderState.make(decoderLayers: await manager.decoderLayerCount)
         // The hint only restricts output to Latin script; the model itself picks the language.
-        let result = try await manager.transcribe(samples, decoderState: &state, language: .english)
-        return mergeTokens(result.tokenTimings ?? [])
+        do {
+            let result = try await manager.transcribe(samples, decoderState: &state, language: .english)
+            return mergeTokens(result.tokenTimings ?? [])
+        } catch ASRError.invalidAudioData {
+            return []  // shorter than the model's minimum input: nothing to recognise
+        }
     }
 
     static func speakers(in samples: [Float]) async throws -> [SpeakerSpan] {
@@ -156,11 +205,17 @@ enum Recognizer {
         config.exclusiveSegments = true
         let manager = OfflineDiarizerManager(config: config)
         manager.initialize(models: try await OfflineDiarizerModels.load())
-        let result = try await withStderrSilenced { try await manager.process(audio: samples) }
-        return result.segments.map {
-            SpeakerSpan(speaker: $0.speakerId, start: Double($0.startTimeSeconds), end: Double($0.endTimeSeconds))
+        do {
+            let result = try await withStderrSilenced { try await manager.process(audio: samples) }
+            return result.segments.map {
+                SpeakerSpan(speaker: $0.speakerId, start: Double($0.startTimeSeconds), end: Double($0.endTimeSeconds))
+            }
+        } catch OfflineDiarizationError.noSpeechDetected {
+            return []  // too little speech to tell speakers apart: everything becomes Speaker 1
         }
     }
+
+    static var diarizerDirectory: URL { MLModelConfigurationUtils.defaultModelsDirectory(for: .diarizer) }
 
     /// The diarizer writes profiling lines straight to stderr with no switch to turn them off,
     /// so stderr points at /dev/null while it runs.
