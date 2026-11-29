@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "transcribe",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v26)],
     dependencies: [
         // Pinned to an exact release. Only the Diarizer trait is enabled, which leaves out
         // FluidAudio's text-to-speech code and its prebuilt text-normalisation binary.

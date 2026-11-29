@@ -19,7 +19,7 @@ Sounds good. I can take the reports.
 
 ## Install
 
-Requirements: macOS 14 or later on Apple Silicon, Swift 6.2 or later (Xcode or the Command Line Tools), and ffmpeg.
+Requirements: macOS 26 or later on Apple Silicon, Swift 6.2 or later (Xcode or the Command Line Tools), and ffmpeg.
 
 Clone this repository, then from its folder:
 
