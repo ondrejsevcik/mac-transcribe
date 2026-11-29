@@ -2,16 +2,9 @@
 
 An hour of audio becomes a transcript with speaker labels in about half a minute, entirely on your Mac.
 
-```
-$ transcribe meeting.m4a
-[00:00:04] Speaker 1:
-So the plan for this week is to finish the import and then look at the reports.
+![Terminal showing transcribe printing a two-speaker transcript with timestamps, then one segment as JSON](docs/screenshot.svg)
 
-[00:00:11] Speaker 2:
-Sounds good. I can take the reports.
-```
-
-`transcribe` is a small command line tool for Apple Silicon Macs. It takes one audio or video file and prints who said what, and when.
+`transcribe` is a small command line tool for Apple Silicon Macs. It takes one audio or video file, such as a podcast, an interview or a meeting recording, and prints who said what, and when.
 No account, no API key, no upload: the recording never leaves the machine.
 
 - **Local.** After the models are downloaded on first run, the tool makes no network calls at all.
@@ -93,7 +86,7 @@ transcribe --json interview.m4a | jq '.segments[].text'
 ```
 
 - Text output: one block per speaker turn, starting with `[HH:MM:SS] Speaker N:`. Long turns are split about every minute at a sentence end.
-- `--json`: an object with `duration` in seconds and `segments`, each with `start`, `end`, `speaker` and `text`.
+- `--json`: an object with `duration` in seconds and `segments`, each with `start` and `end` (seconds from the start of the recording), `speaker` and `text`.
 - Exit code 0 on success, non-zero with a one-line reason on stderr otherwise. A file with no speech is a success: empty text output, or an empty `segments` list with `--json`.
 - A file name that starts with a dash goes after `--`: `transcribe -- -odd-name.m4a`.
 - Progress lines appear on stderr only when it is a terminal.

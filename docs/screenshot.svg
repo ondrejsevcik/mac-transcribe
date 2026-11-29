@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="775" height="706" viewBox="0 0 775 706" role="img" aria-label="Terminal showing transcribe printing a two-speaker transcript with timestamps, then one segment as JSON">
+<rect width="775" height="706" rx="10" fill="#1b1d23"/>
+<path d="M0 38V10a10 10 0 0 1 10-10H765a10 10 0 0 1 10 10V38z" fill="#2a2d36"/>
+<circle cx="20" cy="19" r="6" fill="#ff5f57"/><circle cx="40" cy="19" r="6" fill="#febc2e"/><circle cx="60" cy="19" r="6" fill="#28c840"/>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" fill="#d7dae0" xml:space="preserve">
+<text x="22" y="68"><tspan fill="#7ee787">$</tspan> <tspan fill="#ffffff" font-weight="600">transcribe podcast.m4a</tspan></text>
+<text x="22" y="89">[00:00:00] Speaker 1:</text>
+<text x="22" y="110">Welcome back to the show. Today we are talking about why more people are running</text>
+<text x="22" y="131">speech recognition on their own computers instead of in the cloud.</text>
+<text x="22" y="173">[00:00:08] Speaker 2:</text>
+<text x="22" y="194">Thanks for having me. The short answer is that the models got small and fast. A</text>
+<text x="22" y="215">laptop can now transcribe an hour of audio in well under a minute.</text>
+<text x="22" y="257">[00:00:17] Speaker 1:</text>
+<text x="22" y="278">And what does that change in practice?</text>
+<text x="22" y="320">[00:00:19] Speaker 2:</text>
+<text x="22" y="341">Privacy, mostly, a meeting recording or an interview never has to leave the machine,</text>
+<text x="22" y="362">and there is no bill at the end of the month.</text>
+<text x="22" y="404">[00:00:27] Speaker 1:</text>
+<text x="22" y="425">So where does it still fall short?</text>
+<text x="22" y="467">[00:00:30] Speaker 2:</text>
+<text x="22" y="488">Names and jargon. It will get most ordinary words right, but it has never heard of</text>
+<text x="22" y="509">your product or your colleagues.</text>
+<text x="22" y="551"><tspan fill="#7ee787">$</tspan> <tspan fill="#ffffff" font-weight="600">transcribe --json podcast.m4a | jq '.segments[2]'</tspan></text>
+<text x="22" y="572">{</text>
+<text x="22" y="593">  "end": 19.84,</text>
+<text x="22" y="614">  "speaker": "Speaker 1",</text>
+<text x="22" y="635">  "start": 17.2,</text>
+<text x="22" y="656">  "text": "And what does that change in practice?"</text>
+<text x="22" y="677">}</text>
+</g>
+</svg>
