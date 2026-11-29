@@ -33,10 +33,10 @@ Measured on an M1 Pro with 32 GB, speaker labels included:
 
 | Recording | Length | Time |
 |---|---|---|
-| Czech interview | 18 min | 11 s |
-| Slovak interview | 46 min | 30 s |
 | English podcast | 1 hour | 31 s |
 | English podcast | 3 hours | 100 s |
+| Czech interview | 18 min | 11 s |
+| Slovak interview | 46 min | 30 s |
 
 Memory use peaks at about 1.1 GB on the 3-hour file.
 
