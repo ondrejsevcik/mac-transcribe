@@ -88,7 +88,7 @@ transcribe --json interview.m4a | jq '.segments[].text'
 - Text output: one block per speaker turn, starting with `[HH:MM:SS] Speaker N:`. Long turns are split about every minute at a sentence end.
 - `--json`: an object with `duration` in seconds and `segments`, each with `start` and `end` (seconds from the start of the recording), `speaker` and `text`.
 - Exit code 0 on success, non-zero with a one-line reason on stderr otherwise. A file with no speech is a success: empty text output, or an empty `segments` list with `--json`.
-- A file name that starts with a dash goes after `--`: `transcribe -- -odd-name.m4a`.
+- A file name that starts with a dash goes after `--`: `transcribe -- -odd-name.m4a`. Reading from stdin is not supported.
 - Progress lines appear on stderr only when it is a terminal.
 
 ### Calling it from an AI agent

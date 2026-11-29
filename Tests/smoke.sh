@@ -35,12 +35,17 @@ check "silence" 0 empty "$T" silence.wav
 check "silence as json" 0 '"segments" : \[' "$T" --json silence.wav
 check "video without audio" 1 empty "$T" noaudio.mp4
 check "missing file" 1 empty "$T" nope.wav
+check "folder instead of a file" 1 empty "$T" .
+cp speech.aiff locked.aiff && chmod 000 locked.aiff
+check "unreadable file" 1 empty "$T" locked.aiff
+check "stdin dash" 2 empty "$T" -
 check "not a media file" 1 empty "$T" err
 check "name with a colon" 0 'Speaker 1' "$T" "2026-11-28T10:30.aiff"
 check "name with a leading dash" 0 'Speaker 1' "$T" -- -dash.aiff
 check "unknown option" 2 empty "$T" --nope speech.aiff
 check "no arguments" 2 empty "$T"
 check "help" 0 'Usage: transcribe' "$T" --help
+check "version" 0 '^[0-9][0-9.]*$' "$T" --version
 
 "$T" speech.aiff >&- 2>err
 [ $? = 1 ] && echo "ok   closed stdout" || { echo "FAIL closed stdout: exit was not 1" && failures=$((failures + 1)); }

@@ -2,7 +2,7 @@ import FluidAudio
 import Foundation
 import os
 
-let version = "0.1.0"
+let version = "1.0.1"
 
 let usage = """
     Usage: transcribe [--json] FILE
@@ -55,6 +55,8 @@ struct Main {
                 try Output.write(version + "\n")
                 return
             case "--json": json = true
+            case "-":
+                throw Failure(message: "reading from stdin is not supported; give a file path", code: 2)
             case _ where argument.hasPrefix("-"):
                 throw Failure(message: "unknown option \(argument); see transcribe --help", code: 2)
             default: files.append(argument)
@@ -64,8 +66,15 @@ struct Main {
             throw Failure(message: "expected exactly one file; see transcribe --help", code: 2)
         }
         let path = files[0]
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
+            throw Failure(message: "no such file: \(path)")
+        }
+        guard !isDirectory.boolValue else {
+            throw Failure(message: "is a folder, not a file: \(path)")
+        }
         guard FileManager.default.isReadableFile(atPath: path) else {
-            throw Failure(message: "cannot read file: \(path)")
+            throw Failure(message: "permission denied: \(path)")
         }
 
         // Keep the library's own log lines off stderr; failures surface as thrown errors.
@@ -113,14 +122,21 @@ enum Output {
 
     static func claimStdout() {
         transcript = dup(STDOUT_FILENO)
+        // A closed stdout is reported now, not after minutes of transcription.
+        if transcript < 0 { Main.fail("stdout is closed", code: 1) }
         dup2(STDERR_FILENO, STDOUT_FILENO)
     }
 
     static func write(_ text: String) throws {
-        do {
-            try FileHandle(fileDescriptor: transcript).write(contentsOf: Data(text.utf8))
-        } catch {
-            throw Failure(message: "cannot write to stdout: \(error.localizedDescription)")
+        let bytes = Array(text.utf8)
+        var offset = 0
+        while offset < bytes.count {
+            let written = bytes[offset...].withUnsafeBytes { Darwin.write(transcript, $0.baseAddress, $0.count) }
+            if written < 0 {
+                if errno == EINTR { continue }
+                throw Failure(message: "cannot write to stdout: \(String(cString: strerror(errno)))")
+            }
+            offset += written
         }
     }
 }

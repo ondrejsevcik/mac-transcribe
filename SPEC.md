@@ -16,6 +16,7 @@ The tool does one thing: speech in, text out. Downloading, translating and summa
 - Any local audio file ffmpeg can decode.
 - Local video files are accepted only because ffmpeg reads their audio track with no extra code. If video ever needs its own logic, it is dropped.
 - No URLs and no downloading.
+- No reading from stdin; `-` as the file is a usage error.
 - Recordings of up to 3 hours must work.
 - Content: meetings and calls, voice memos, podcasts, talks, interviews. One to several speakers.
 
@@ -61,7 +62,8 @@ The tool does one thing: speech in, text out. Downloading, translating and summa
 ### Errors and edge cases
 
 - Exit code 0 on success. Non-zero on failure, with a one-line reason on stderr and nothing on stdout.
-- Failures: file missing, no audio track, ffmpeg missing, model missing while offline.
+- Failures: file missing, unreadable or a folder, no audio track, ffmpeg missing, model missing while offline.
+- A closed stdout is a failure reported at the start, before any transcription.
 - A file with no speech (silence or music only) is a success: exit 0 and a note on stderr. Text output is empty; `--json` prints the object with an empty `segments` list, so the output always parses.
 - When there is too little speech to tell speakers apart (a clip of a second or two), the words are kept and all labelled `Speaker 1`.
 - Nothing but the transcript reaches stdout, including diagnostics that Core ML prints itself; those are sent to stderr.
