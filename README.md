@@ -1,7 +1,6 @@
 # transcribe
 
-A command line tool that turns one audio file into a transcript with speaker labels, entirely on an Apple Silicon Mac.
-It is built for feeding recordings to AI tools: the transcript goes to stdout, everything else to stderr.
+An hour of audio becomes a transcript with speaker labels in about half a minute, entirely on your Mac.
 
 ```
 $ transcribe meeting.m4a
@@ -12,26 +11,72 @@ So the plan for this week is to finish the import and then look at the reports.
 Sounds good. I can take the reports.
 ```
 
-- Fully local. Nothing leaves the Mac; after the first run no network is used.
-- Fast: about 35 seconds for an hour of audio on an M1 Pro, including speaker labels.
-- English, Czech and Slovak are tested. The model picks the language itself and covers 25 European languages; the tool limits it to the 21 written in Latin script (not Bulgarian, Russian, Ukrainian or Greek).
-- Any audio or video file ffmpeg can read.
+`transcribe` is a small command line tool for Apple Silicon Macs. It takes one audio or video file and prints who said what, and when.
+No account, no API key, no upload: the recording never leaves the machine.
+
+- **Local.** After the models are downloaded on first run, the tool makes no network calls at all.
+- **Fast.** About 100 times faster than real time on an M1 Pro, speaker labels included.
+- **21 languages.** The model picks the language itself. English, Czech and Slovak are tested.
+- **Any format.** Whatever ffmpeg can read, video files included.
+- **Made for pipes.** The transcript goes to stdout as text or JSON, and nothing else does.
+
+## Why it exists
+
+Recordings of meetings, calls, interviews and voice memos are far more useful as text, mostly because text can be handed to an AI tool to summarise, search or pull action items from.
+Those are also the recordings least suited to being uploaded to someone else's server.
+
+The tool is built on a few principles:
+
+- **Local only, always.** There is no cloud mode to switch on by accident, and no telemetry. The only network use is the one-off model download.
+- **One job.** One file in, one transcript out. Downloading, translating and summarising are jobs for other tools, and the shell connects them.
+- **Fast enough not to plan around.** Transcribing a long recording should be something you do on a whim, not a job you leave running.
+- **Small enough to read.** About 350 lines of Swift, one Swift package ([FluidAudio](https://github.com/FluidInference/FluidAudio)), and ffmpeg for decoding. No Python, no runtime to keep alive.
+- **Nothing to configure.** The only option is `--json`. One model does every language, so there is no model or language to choose.
+- **Measured, not assumed.** The model was chosen by benchmarking six candidates, and the numbers below, including the unflattering ones, come from that.
+
+## Speed
+
+Measured on an M1 Pro with 32 GB, speaker labels included:
+
+| Recording | Length | Time |
+|---|---|---|
+| Czech interview | 18 min | 11 s |
+| Slovak interview | 46 min | 30 s |
+| English podcast | 1 hour | 31 s |
+| English podcast | 3 hours | 100 s |
+
+Memory use peaks at about 1.1 GB on the 3-hour file.
+
+For comparison, Whisper large-v3-turbo with WhisperKit took 263 seconds on the same 1-hour podcast and got more words wrong on all three tested languages.
+
+These times are for the two models themselves. The tool adds ffmpeg decoding and start-up, which brings an hour to about 35 seconds.
+The full comparison and method are in [bench/RESULTS.md](bench/RESULTS.md).
+
+## Languages
+
+The model recognises 25 European languages. The tool restricts output to Latin script, which leaves 21:
+
+Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Slovak, Slovenian, Spanish and Swedish.
+
+Bulgarian, Russian, Ukrainian and Greek are not supported.
+
+Only English, Czech and Slovak have been tested here. The others rest on the model's own claims.
+The language cannot be forced: the model decides, and in testing it decided correctly.
 
 ## Install
 
 Requirements: macOS 26 or later on Apple Silicon, Swift 6.2 or later (Xcode or the Command Line Tools), and ffmpeg.
 
-Clone this repository, then from its folder:
-
 ```
 brew install ffmpeg
+git clone https://github.com/ondrejsevcik/mac-transcribe.git
+cd mac-transcribe
 make install        # builds and copies the binary to ~/.local/bin
 ```
 
+Use `make install PREFIX=/usr/local` for another location. Make sure the `bin` folder of the chosen location is on your `PATH`.
+
 The first build needs network access to fetch the FluidAudio library.
-
-Use `make install PREFIX=/usr/local` for another location.
-
 The first run downloads the models (about 650 MB) to `~/Library/Application Support/FluidAudio/Models`.
 
 ## Usage
@@ -65,17 +110,19 @@ transcribe long-meeting.m4a > long-meeting.txt
 
 - Accuracy: about 6% of words wrong on clean English read speech and about 9% on Czech and Slovak. Conversations and poor recordings do worse, and names and jargon are often misspelt.
 - Speaker labels are best-effort. `Speaker 1` is whoever speaks first. On poor recordings the speaker count can be wrong and labels can swap. Overlapping speech goes to the dominant speaker.
-- The language cannot be forced. Czech and Slovak came out correctly in testing, but the model decides.
+- Speakers are numbered, not named, and the tool does not recognise a voice from one recording to the next.
 
-Measurements and method are in [bench/RESULTS.md](bench/RESULTS.md); the requirements are in [SPEC.md](SPEC.md).
+The requirements and what was deliberately left out are in [SPEC.md](SPEC.md).
+
+## How it works
+
+ffmpeg decodes the file to 16 kHz mono. [FluidAudio](https://github.com/FluidInference/FluidAudio) runs two Core ML models on the GPU and Neural Engine: Parakeet Ultra for the words and their timings, and an offline diarizer for who spoke when. Each word is given to the speaker active at its midpoint, and consecutive words by one speaker become a block.
 
 ## Development
 
 `make build` builds the tool, `make test` runs the unit tests, and `make smoke` runs end-to-end checks with real audio. [AGENTS.md](AGENTS.md) describes the layout and the project's rules for coding agents and contributors.
 
-## How it works
-
-ffmpeg decodes the file to 16 kHz mono. [FluidAudio](https://github.com/FluidInference/FluidAudio) runs two Core ML models: Parakeet Ultra for the words and their timings, and an offline diarizer for who spoke when. Each word is given to the speaker active at its midpoint, and consecutive words by one speaker become a block.
+The scope is narrow on purpose. Before proposing a feature, check the "Out of scope" list in [SPEC.md](SPEC.md).
 
 ## Licences
 
