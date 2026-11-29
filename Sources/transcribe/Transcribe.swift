@@ -7,19 +7,35 @@ let version = "1.0.1"
 let usage = """
     Usage: transcribe [--json] FILE
 
-    Transcribes one audio or video file on this Mac and prints the transcript with
-    speaker labels. Works for English, Czech, Slovak and other European languages.
-
-    The transcript goes to stdout, progress and errors to stderr:
-      transcribe meeting.m4a > meeting.txt
+    Transcribes one audio or video file on this Mac and prints who said what, with
+    timestamps and speaker labels. Nothing is uploaded.
 
     Options:
-      --json       print JSON (duration, segments with start, end, speaker, text)
+      --json       print JSON instead of text
       -h, --help   show this help
       --version    show the version
 
-    The first run downloads the models (about 650 MB). After that no network is used.
-    Requires ffmpeg on the PATH (brew install ffmpeg).
+    Output on stdout:
+      text         one block per speaker turn: a "[HH:MM:SS] Speaker N:" line, then
+                   the words, then an empty line
+      --json       {"duration", "segments": [{"start", "end", "speaker", "text"}]}
+                   with times in seconds
+
+    Progress and errors go to stderr. The exit status is 0 on success (also when
+    the file has no speech), 1 on failure and 2 on wrong usage.
+
+    Examples:
+      transcribe meeting.m4a > meeting.txt
+      transcribe --json interview.mp4 | jq -r '.segments[].text'
+
+    An hour of audio takes about half a minute on an M1 Pro. The language is
+    detected, not chosen: English, Czech, Slovak and other European languages
+    written in Latin script.
+
+    The first run downloads the models (about 650 MB); after that no network is
+    used. Requires ffmpeg on the PATH (brew install ffmpeg).
+
+    https://github.com/ondrejsevcik/mac-transcribe
     """
 
 struct Failure: Error {
